@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0e17">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,500;9..40,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root {
+  --bg0:#0a0e17;--bg1:#111827;--bg2:#1a2338;--bdr:#1e293b;--bdr-f:#3b82f6;
+  --t1:#f1f5f9;--t2:#94a3b8;--t3:#64748b;--acc:#3b82f6;--grn:#22c55e;--red:#ef4444;
+  --ylw:#eab308;--org:#f97316;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',sans-serif;background:var(--bg0);color:var(--t1);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.app{max-width:430px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative}
+
+/* Header */
+.hdr{padding:max(env(safe-area-inset-top),12px) 20px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(10,14,23,.88)}
+.hdr-t{font-size:20px;font-weight:700;letter-spacing:-.5px;background:linear-gradient(135deg,#f1f5f9,#94a3b8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.hdr-d{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace}
+.rbtn{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;color:var(--t2);padding:6px 10px;cursor:pointer;font-size:16px;line-height:1;transition:.2s}
+.rbtn:active{transform:scale(.9);background:var(--bg1)}
+.rbtn.spin{animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Content */
+.cnt{flex:1;padding:0 16px 100px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* Tab Bar */
+.tb{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(17,24,39,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--bdr);display:flex;padding:8px 16px calc(8px + env(safe-area-inset-bottom));z-index:30}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;cursor:pointer;border:none;background:none;color:var(--t3);font-size:10px;font-family:'DM Sans',sans-serif;font-weight:500;transition:color .2s}
+.tab.on{color:var(--acc)}
+.tab-i{font-size:22px;line-height:1}
+
+/* Views */
+.view{display:none}
+.view.active{display:block}
+
+/* Loading */
+.ld{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 0;gap:14px}
+.ld-sp{width:36px;height:36px;border:3px solid var(--bdr);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite}
+.ld-t{font-size:13px;color:var(--t3)}
+
+/* Section title */
+.st{font-size:14px;font-weight:700;color:var(--t1);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+/* ─── Overview Cards ─── */
+.app-group{margin-bottom:20px}
+.app-group-title{font-size:11px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;padding-left:2px}
+.svc-card{background:var(--bg1);border:1px solid var(--bdr);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:background .15s}
+.svc-card:active{background:var(--bg2)}
+.svc-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.svc-dot.healthy{background:var(--grn);box-shadow:0 0 8px rgba(34,197,94,.4)}
+.svc-dot.degraded{background:var(--ylw);box-shadow:0 0 8px rgba(234,179,8,.4)}
+.svc-dot.error{background:var(--org);box-shadow:0 0 8px rgba(249,115,22,.4)}
+.svc-dot.down{background:var(--red);box-shadow:0 0 8px rgba(239,68,68,.4);animation:pulse-dot 1.5s ease-in-out infinite}
+.svc-dot.unknown{background:var(--t3);opacity:.5}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+.svc-info{flex:1;min-width:0}
+.svc-name{font-size:13px;font-weight:600;color:var(--t1)}
+.svc-type{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.3px;margin-left:6px;font-weight:500}
+.svc-meta{font-size:11px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svc-ago{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+
+/* ─── Summary Bar ─── */
+.sum-bar{display:flex;gap:8px;margin-bottom:16px}
+.sum-pill{flex:1;background:var(--bg1);border:1px solid var(--bdr);border-radius:10px;padding:10px;text-align:center}
+.sum-num{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.sum-num.green{color:var(--grn)}
+.sum-num.red{color:var(--red)}
+.sum-num.yellow{color:var(--ylw)}
+.sum-num.gray{color:var(--t3)}
+.sum-lbl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+
+/* ─── Detail View ─── */
+.detail-back{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--acc);cursor:pointer;margin-bottom:12px;padding:4px 0;border:none;background:none;font-family:'DM Sans',sans-serif}
+.detail-back:active{opacity:.6}
+.detail-hdr{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.detail-dot{width:16px;height:16px;border-radius:50%;flex-shrink:0}
+.detail-title{font-size:18px;font-weight:700}
+.detail-sub{font-size:12px;color:var(--t2)}
+
+.hb-list{display:flex;flex-direction:column;gap:4px;margin-bottom:20px}
+.hb-item{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg1);border:1px solid var(--bdr);border-radius:8px;font-size:11px}
+.hb-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.hb-dot.up{background:var(--grn)}
+.hb-dot.degraded{background:var(--ylw)}
+.hb-dot.error{background:var(--red)}
+.hb-msg{flex:1;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-time{color:var(--t3);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+.hb-lat{color:var(--t3);font-family:'JetBrains Mono',monospace;flex-shrink:0;min-width:45px;text-align:right}
+
+/* ─── Events View ─── */
+.ev-filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.ev-chip{padding:5px 10px;border-radius:16px;font-size:11px;font-weight:500;border:1px solid var(--bdr);background:var(--bg1);color:var(--t2);cursor:pointer;transition:.15s}
+.ev-chip.on{border-color:var(--acc);color:var(--acc);background:rgba(59,130,246,.1)}
+.ev-item{padding:10px 12px;background:var(--bg1);border:1px solid var(--bdr);border-radius:8px;margin-bottom:6px}
+.ev-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.ev-badge{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:2px 6px;border-radius:4px}
+.ev-badge.info{background:rgba(59,130,246,.15);color:var(--acc)}
+.ev-badge.warning{background:rgba(234,179,8,.15);color:var(--ylw)}
+.ev-badge.error{background:rgba(249,115,22,.15);color:var(--org)}
+.ev-badge.critical{background:rgba(239,68,68,.15);color:var(--red)}
+.ev-svc{font-size:10px;color:var(--t3)}
+.ev-time{font-size:10px;color:var(--t3);font-family:'JetBrains Mono',monospace;margin-left:auto}
+.ev-title{font-size:12px;font-weight:600;color:var(--t1)}
+.ev-detail{font-size:11px;color:var(--t2);margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.ev-empty{text-align:center;padding:40px 0;color:var(--t3);font-size:13px}
+
+/* ─── Metrics Sparklines ─── */
+.met-card{background:var(--bg1);border:1px solid var(--bdr);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.met-hdr{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.met-name{font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
+.met-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--t1)}
+.met-spark{height:32px;display:flex;align-items:flex-end;gap:2px}
+.met-bar{flex:1;background:var(--acc);border-radius:2px 2px 0 0;min-width:3px;opacity:.7;transition:height .3s}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hdr">
+    <div class="hdr-t">Monitor</div>
+    <div class="hdr-r">
+      <div class="hdr-d" id="hdr-date"></div>
+      <button class="rbtn" id="refresh-btn" onclick="loadData(true)">&#x21bb;</button>
+    </div>
+  </div>
+
+  <div class="cnt" id="content">
+    <div class="ld" id="loading"><div class="ld-sp"></div><div class="ld-t">Cargando servicios...</div></div>
+
+    <!-- OVERVIEW -->
+    <div class="view active" id="v-overview">
+      <div class="sum-bar" id="sum-bar"></div>
+      <div id="svc-list"></div>
+    </div>
+
+    <!-- DETAIL -->
+    <div class="view" id="v-detail">
+      <button class="detail-back" onclick="switchView('overview')">&larr; Volver</button>
+      <div class="detail-hdr" id="detail-hdr"></div>
+      <div class="st">Heartbeats recientes</div>
+      <div class="hb-list" id="detail-hb"></div>
+      <div class="st">Eventos</div>
+      <div id="detail-ev"></div>
+      <div class="st" style="margin-top:16px">Metricas</div>
+      <div id="detail-met"></div>
+    </div>
+
+    <!-- EVENTS -->
+    <div class="view" id="v-events">
+      <div class="st">Eventos</div>
+      <div class="ev-filters" id="ev-filters"></div>
+      <div id="ev-list"></div>
+    </div>
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="tb">
+    <button class="tab on" data-view="overview" onclick="switchView('overview')"><span class="tab-i">&#x1F7E2;</span>Estado</button>
+    <button class="tab" data-view="events" onclick="switchView('events')"><span class="tab-i">&#x26A0;&#xFE0F;</span>Eventos</button>
+  </div>
+</div>
+
+<script>
+// ─── Init ────────────────────────────────────────────────────
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+
+let services = [];
+let allHeartbeats = [];
+let allEvents = [];
+let allMetrics = [];
+let currentView = 'overview';
+let detailServiceId = null;
+let evFilterLevel = '';
+let evFilterApp = '';
+let realtimeChannel = null;
+
+// ─── Supabase Fetch ──────────────────────────────────────────
+async function sbFetch(path, opts) {
+  const url = `${SB_URL}/rest/v1/${path}`;
+  const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
+  if (opts?.method === 'POST' || opts?.method === 'PATCH') {
+    headers['Content-Type'] = 'application/json';
+    if (opts.prefer) headers['Prefer'] = opts.prefer;
+  }
+  const res = await fetch(url, { headers, ...opts });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+// ─── Load Data ───────────────────────────────────────────────
+async function loadData(isRefresh) {
+  const btn = $('refresh-btn');
+  try {
+    if (isRefresh) {
+      btn.classList.add('spin');
+    } else {
+      $('loading').style.display = 'flex';
+      document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+    }
+
+    const [svcData, hbData, evData, metData] = await Promise.all([
+      sbFetch('service_status?select=*&order=app,label'),
+      sbFetch('heartbeats?select=*&order=created_at.desc&limit=200'),
+      sbFetch('events?select=*&order=created_at.desc&limit=200'),
+      sbFetch('metrics?select=*&order=created_at.desc&limit=500'),
+    ]);
+
+    services = Array.isArray(svcData) ? svcData : [];
+    allHeartbeats = Array.isArray(hbData) ? hbData : [];
+    allEvents = Array.isArray(evData) ? evData : [];
+    allMetrics = Array.isArray(metData) ? metData : [];
+
+    $('loading').style.display = 'none';
+    renderAll();
+    subscribeRealtime();
+  } catch (e) {
+    $('loading').style.display = 'none';
+    console.error('Load error:', e);
+    $('svc-list').innerHTML = `<div class="ev-empty">Error cargando datos: ${esc(e.message)}</div>`;
+    document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+    $('v-overview').style.display = 'block';
+  } finally {
+    btn.classList.remove('spin');
+  }
+}
+
+// ─── Realtime ────────────────────────────────────────────────
+function subscribeRealtime() {
+  if (realtimeChannel) realtimeChannel.unsubscribe();
+  realtimeChannel = sb.channel('monitor-changes')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'heartbeats' }, p => {
+      allHeartbeats.unshift(p.new);
+      if (allHeartbeats.length > 200) allHeartbeats.pop();
+      // Update service status from heartbeat
+      const svc = services.find(s => s.id === p.new.service_id);
+      if (svc) {
+        svc.last_status = p.new.status;
+        svc.last_message = p.new.message;
+        svc.last_latency_ms = p.new.latency_ms;
+        svc.last_heartbeat_at = p.new.created_at;
+        svc.seconds_since_heartbeat = 0;
+        svc.computed_status = p.new.status === 'error' ? 'error' : p.new.status === 'degraded' ? 'degraded' : 'healthy';
+      }
+      renderAll();
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events' }, p => {
+      allEvents.unshift(p.new);
+      if (allEvents.length > 200) allEvents.pop();
+      renderAll();
+    })
+    .subscribe(status => console.log('Realtime:', status));
+}
+
+// ─── Render All ──────────────────────────────────────────────
+function renderAll() {
+  document.querySelectorAll('.view').forEach(v => v.style.display = 'none');
+  $(`v-${currentView}`).style.display = 'block';
+  $(`v-${currentView}`).classList.add('active');
+
+  updateDate();
+  renderOverview();
+  if (currentView === 'detail' && detailServiceId) renderDetail(detailServiceId);
+  if (currentView === 'events') renderEvents();
+}
+
+function updateDate() {
+  const d = new Date();
+  const days = ['dom','lun','mar','mie','jue','vie','sab'];
+  const months = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  $('hdr-date').textContent = `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+// ─── Overview ────────────────────────────────────────────────
+function renderOverview() {
+  // Summary pills
+  const counts = { healthy: 0, degraded: 0, down: 0, unknown: 0 };
+  services.forEach(s => {
+    const st = s.computed_status || 'unknown';
+    if (st === 'healthy') counts.healthy++;
+    else if (st === 'degraded') counts.degraded++;
+    else if (st === 'down' || st === 'error') counts.down++;
+    else counts.unknown++;
+  });
+  $('sum-bar').innerHTML = `
+    <div class="sum-pill"><div class="sum-num green">${counts.healthy}</div><div class="sum-lbl">Healthy</div></div>
+    <div class="sum-pill"><div class="sum-num yellow">${counts.degraded}</div><div class="sum-lbl">Degraded</div></div>
+    <div class="sum-pill"><div class="sum-num red">${counts.down}</div><div class="sum-lbl">Down</div></div>
+    <div class="sum-pill"><div class="sum-num gray">${counts.unknown}</div><div class="sum-lbl">Unknown</div></div>
+  `;
+
+  // Group by app
+  const apps = {};
+  services.forEach(s => {
+    if (!apps[s.app]) apps[s.app] = [];
+    apps[s.app].push(s);
+  });
+
+  let html = '';
+  for (const [appName, svcs] of Object.entries(apps)) {
+    html += `<div class="app-group">`;
+    html += `<div class="app-group-title">${esc(appName)}</div>`;
+    for (const s of svcs) {
+      const status = s.computed_status || 'unknown';
+      const ago = s.last_heartbeat_at ? timeAgo(s.last_heartbeat_at) : 'sin datos';
+      const msg = s.last_message || '';
+      html += `
+        <div class="svc-card" onclick="openDetail('${esc(s.id)}')">
+          <div class="svc-dot ${status}"></div>
+          <div class="svc-info">
+            <div><span class="svc-name">${esc(s.label)}</span><span class="svc-type">${esc(s.type)}</span></div>
+            <div class="svc-meta">${esc(msg) || status}</div>
+          </div>
+          <div class="svc-ago">${ago}</div>
+        </div>`;
+    }
+    html += `</div>`;
+  }
+
+  if (!services.length) {
+    html = '<div class="ev-empty">No hay servicios registrados</div>';
+  }
+
+  $('svc-list').innerHTML = html;
+}
+
+// ─── Detail ──────────────────────────────────────────────────
+function openDetail(serviceId) {
+  detailServiceId = serviceId;
+  switchView('detail');
+}
+
+function renderDetail(serviceId) {
+  const svc = services.find(s => s.id === serviceId);
+  if (!svc) return;
+
+  const status = svc.computed_status || 'unknown';
+  $('detail-hdr').innerHTML = `
+    <div class="detail-dot svc-dot ${status}"></div>
+    <div>
+      <div class="detail-title">${esc(svc.label)}</div>
+      <div class="detail-sub">${esc(svc.app)} &middot; ${esc(svc.type)} &middot; ${status}</div>
+    </div>`;
+
+  // Recent heartbeats
+  const hbs = allHeartbeats.filter(h => h.service_id === serviceId).slice(0, 30);
+  if (hbs.length) {
+    $('detail-hb').innerHTML = hbs.map(h => `
+      <div class="hb-item">
+        <div class="hb-dot ${h.status}"></div>
+        <div class="hb-msg">${esc(h.message || '-')}</div>
+        <div class="hb-lat">${h.latency_ms != null ? h.latency_ms + 'ms' : ''}</div>
+        <div class="hb-time">${timeShort(h.created_at)}</div>
+      </div>`).join('');
+  } else {
+    $('detail-hb').innerHTML = '<div class="ev-empty">Sin heartbeats</div>';
+  }
+
+  // Events for this service
+  const evs = allEvents.filter(e => e.service_id === serviceId).slice(0, 20);
+  if (evs.length) {
+    $('detail-ev').innerHTML = evs.map(e => renderEventItem(e)).join('');
+  } else {
+    $('detail-ev').innerHTML = '<div class="ev-empty">Sin eventos</div>';
+  }
+
+  // Metrics sparklines
+  const mets = allMetrics.filter(m => m.service_id === serviceId);
+  const metNames = [...new Set(mets.map(m => m.name))];
+  if (metNames.length) {
+    $('detail-met').innerHTML = metNames.map(name => {
+      const points = mets.filter(m => m.name === name).slice(0, 30).reverse();
+      const vals = points.map(p => Number(p.value));
+      const max = Math.max(...vals, 1);
+      const latest = vals.length ? vals[vals.length - 1] : 0;
+      const bars = vals.map(v => `<div class="met-bar" style="height:${Math.max((v / max) * 100, 4)}%"></div>`).join('');
+      return `
+        <div class="met-card">
+          <div class="met-hdr">
+            <div class="met-name">${esc(name)}</div>
+            <div class="met-val">${fmtNum(latest)}</div>
+          </div>
+          <div class="met-spark">${bars}</div>
+        </div>`;
+    }).join('');
+  } else {
+    $('detail-met').innerHTML = '<div class="ev-empty">Sin metricas</div>';
+  }
+}
+
+// ─── Events ──────────────────────────────────────────────────
+function renderEvents() {
+  // Filter chips
+  const levels = ['critical', 'error', 'warning', 'info'];
+  const appNames = [...new Set(services.map(s => s.app))];
+
+  let chips = levels.map(l =>
+    `<div class="ev-chip ${evFilterLevel === l ? 'on' : ''}" onclick="toggleEvLevel('${l}')">${l}</div>`
+  ).join('');
+  chips += appNames.map(a =>
+    `<div class="ev-chip ${evFilterApp === a ? 'on' : ''}" onclick="toggleEvApp('${esc(a)}')">${esc(a)}</div>`
+  ).join('');
+  $('ev-filters').innerHTML = chips;
+
+  // Filter events
+  let filtered = allEvents;
+  if (evFilterLevel) filtered = filtered.filter(e => e.level === evFilterLevel);
+  if (evFilterApp) {
+    const svcIds = services.filter(s => s.app === evFilterApp).map(s => s.id);
+    filtered = filtered.filter(e => svcIds.includes(e.service_id));
+  }
+
+  if (filtered.length) {
+    $('ev-list').innerHTML = filtered.slice(0, 50).map(e => renderEventItem(e)).join('');
+  } else {
+    $('ev-list').innerHTML = '<div class="ev-empty">No hay eventos</div>';
+  }
+}
+
+function renderEventItem(e) {
+  const svc = services.find(s => s.id === e.service_id);
+  const svcLabel = svc ? `${svc.app} / ${svc.label}` : e.service_id;
+  return `
+    <div class="ev-item">
+      <div class="ev-top">
+        <span class="ev-badge ${e.level}">${e.level}</span>
+        <span class="ev-svc">${esc(svcLabel)}</span>
+        <span class="ev-time">${timeAgo(e.created_at)}</span>
+      </div>
+      <div class="ev-title">${esc(e.title)}</div>
+      ${e.detail ? `<div class="ev-detail">${esc(e.detail)}</div>` : ''}
+    </div>`;
+}
+
+function toggleEvLevel(l) {
+  evFilterLevel = evFilterLevel === l ? '' : l;
+  renderEvents();
+}
+function toggleEvApp(a) {
+  evFilterApp = evFilterApp === a ? '' : a;
+  renderEvents();
+}
+
+// ─── Navigation ──────────────────────────────────────────────
+function switchView(v) {
+  currentView = v;
+  document.querySelectorAll('.view').forEach(el => {
+    el.style.display = 'none';
+    el.classList.remove('active');
+  });
+  $(`v-${v}`).style.display = 'block';
+  $(`v-${v}`).classList.add('active');
+
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.view === v));
+  renderAll();
+}
+
+// ─── Helpers ─────────────────────────────────────────────────
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function timeAgo(iso) {
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return `${Math.floor(diff)}s`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+  return `${Math.floor(diff / 86400)}d`;
+}
+
+function timeShort(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function fmtNum(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return Number.isInteger(n) ? n.toString() : n.toFixed(1);
+}
+
+// ─── Auto-refresh stale indicator ────────────────────────────
+setInterval(() => {
+  if (currentView === 'overview') renderOverview();
+}, 30000);
+
+// ─── Boot ────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+loadData();
+</script>
+</body>
+</html>
