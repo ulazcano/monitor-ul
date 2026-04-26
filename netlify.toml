@@ -1,0 +1,3 @@
+[build]
+  publish = "."
+  command = "echo \"const SB_URL='$SB_URL';const SB_KEY='$SB_KEY';\" > config.js"
