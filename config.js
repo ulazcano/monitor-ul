@@ -1,3 +1,1 @@
-// Injected at build time by Netlify (see netlify.toml)
-const SB_URL='https://guomialbkwfmgqxkuvwi.supabase.co';
-const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1b21pYWxia3dmbWdxeGt1dndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMzU2MzMsImV4cCI6MjA5MjgxMTYzM30.ZgOi8MWTGeqZuS2o4IlgpS6hLGKcddY73OrSUpVV7sA';
+const SB_URL='https://guomialbkwfmgqxkuvwi.supabase.co';const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1b21pYWxia3dmbWdxeGt1dndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMzU2MzMsImV4cCI6MjA5MjgxMTYzM30.ZgOi8MWTGeqZuS2o4IlgpS6hLGKcddY73OrSUpVV7sA';
